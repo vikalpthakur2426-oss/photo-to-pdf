@@ -34,8 +34,9 @@
     }
     nav.top-nav button:hover, nav.top-nav button.active-nav { color: var(--red); }
     .header-right { display: flex; gap: 12px; align-items: center; }
-    .btn-login { background: none; border: none; font-weight: 600; cursor: pointer; }
+    .btn-login { background: none; border: none; font-weight: 600; cursor: pointer; color: #333; }
     .btn-signup { background: var(--red); color: #fff; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+    .btn-signup:hover { background: var(--red-dark); }
 
     .mega-menu {
       display: none; position: fixed; top: 60px; left: 0; right: 0;
@@ -110,21 +111,29 @@
     .footer-col button:hover { color: #fff; }
     .store-badges { display: flex; flex-direction: column; gap: 8px; }
     .store-btn {
-      display: block;
-      text-decoration: none;
-      border: 1px solid #6b6c72;
-      background: none;
-      border-radius: 6px;
-      padding: 8px 10px;
-      color: #fff;
-      font-size: 0.74rem;
-      font-weight: 600;
-      text-align: center;
-      cursor: pointer;
+      display: block; text-decoration: none; border: 1px solid #6b6c72; background: none;
+      border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 0.74rem; font-weight: 600; text-align: center; cursor: pointer;
     }
     .store-btn:hover { border-color: #fff; background: rgba(255,255,255,0.06); }
     .footer-bottom { max-width: 1280px; margin: 18px auto 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 0.78rem; }
     .lang-box { border: 1px solid #6b6c72; border-radius: 4px; padding: 6px 12px; color: #fff; background: #2c2d30; cursor: pointer; }
+
+    /* Auth Modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      z-index: 9999; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff; color: #222; max-width: 420px; width: 100%;
+      border-radius: 12px; padding: 26px; position: relative; box-shadow: 0 16px 40px rgba(0,0,0,0.25);
+    }
+    .modal-close { position: absolute; top: 12px; right: 14px; background: none; border: none; font-size: 1.3rem; cursor: pointer; }
+    .auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+    .auth-form { display: grid; gap: 12px; }
+    .auth-form label { font-size: 0.84rem; font-weight: 700; display: block; }
+    .auth-form input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; margin-top: 4px; }
+    .auth-msg { font-size: 0.85rem; font-weight: 600; min-height: 18px; text-align: center; }
   </style>
 </head>
 <body>
@@ -140,10 +149,7 @@
         <button type="button" data-mega="all">ALL PDF TOOLS ▾</button>
       </nav>
     </div>
-    <div class="header-right">
-      <button type="button" class="btn-login" data-page="login">Login</button>
-      <button type="button" class="btn-signup" data-page="signup">Sign up</button>
-    </div>
+    <div class="header-right" id="header-right"></div>
   </header>
 
   <div id="mega-convert" class="mega-menu"><div class="mega-inner mega-convert-grid" id="mega-convert-content"></div></div>
@@ -249,75 +255,53 @@
     </div>
   </footer>
 
+  <!-- Auth Modal -->
+  <div id="auth-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="auth-close">✕</button>
+      <div class="auth-tabs">
+        <button type="button" id="tab-login" class="btn-sec" style="flex:1;">Login</button>
+        <button type="button" id="tab-signup" class="btn-sec" style="flex:1;">Sign up</button>
+      </div>
+      <form id="auth-form" class="auth-form">
+        <div id="auth-name-wrap" style="display:none;">
+          <label>Full Name<input type="text" id="auth-name" placeholder="Your name" /></label>
+        </div>
+        <div>
+          <label>Email<input type="email" id="auth-email" required placeholder="you@example.com" /></label>
+        </div>
+        <div>
+          <label>Password<input type="password" id="auth-password" required minlength="6" placeholder="••••••••" /></label>
+        </div>
+        <button type="submit" id="auth-submit" class="btn-primary" style="width:100%;">Login</button>
+        <div id="auth-msg" class="auth-msg"></div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const hasPdfLib = typeof window.PDFLib !== 'undefined';
     const hasPdfJs = typeof window.pdfjsLib !== 'undefined';
     if (hasPdfJs) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     const PAGES = {
-      about: {
-        title: 'About PhotoToPDF',
-        sub: 'A single-file HTML, CSS, and JavaScript PDF toolkit designed for fast, private browser workflows.',
-        points: [
-          'Runs client-side tools (Merge, Split, Compress, JPG to PDF, PDF to JPG, Rotate, Watermark, Page Numbers, Sign) directly inside the browser.',
-          'Responsive layout supports desktop, MacBook, Android, and iPhone browsers.',
-          'Office conversions (DOCX/XLSX/PPTX) and encrypted PDF operations can be wired to an external backend API.'
-        ]
-      },
-      features: {
-        title: 'Features',
-        sub: 'Everything organized into 7 categories with Mega Menus and category filters.',
-        points: [
-          'Drag-and-drop file selection with file removal and reordering.',
-          'Zero server upload for local PDF operations.',
-          'Instant English / हिन्दी footer label switching.'
-        ]
-      },
-      pricing: {
-        title: 'Pricing',
-        sub: 'Free client-side browser usage with no mandatory subscription.',
-        points: [
-          'Free Tier: All local browser tools included.',
-          'API / Server Tier: Optional if you host DOCX, OCR, or encryption microservices.'
-        ]
-      },
-      faq: {
-        title: 'Frequently Asked Questions (FAQ)',
-        sub: 'Common questions about privacy, devices, and file limits.',
-        points: [
-          'Are my files uploaded? Local tools process files in your browser memory.',
-          'Which devices work? Chrome, Edge, Safari, and Firefox on Windows, macOS, Android, and iOS.'
-        ]
-      },
-      privacy: {
-        title: 'Privacy Policy',
-        sub: 'Your privacy comes first in client-side mode.',
-        points: [
-          'No document storage on external servers during local PDF tasks.',
-          'CDN scripts (pdf-lib, PDF.js, JSZip) load only when connected to the internet.'
-        ]
-      },
-      terms: {
-        title: 'Terms & Conditions',
-        sub: 'Usage terms for the PhotoToPDF single-file application.',
-        points: [
-          'Provided as-is; keep backups of important original PDFs before editing.',
-          'You are responsible for rights and permissions on documents you process.'
-        ]
-      },
-      security: { title: 'Security', sub: 'Sandboxed browser execution & SSL/TLS delivery.', points: ['Runs inside browser tab isolation.', 'Use HTTPS when hosting publicly.'] },
-      cookies: { title: 'Cookies', sub: 'Minimal local state only.', points: ['No ad-tracking cookies required for local PDF tools.'] },
-      contact: { title: 'Contact Us', sub: 'Support & inquiries.', points: ['Email: support@phototopdf.local', 'Include browser version and tool name when reporting issues.'] },
-      blog: { title: 'Blog', sub: 'Guides & tips.', points: ['How to compress scanned PDFs without losing legibility.', 'Best practices for merging multi-page forms.'] },
-      press: { title: 'Press', sub: 'Brand & media notes.', points: ['Brand name: PhotoToPDF', 'Primary accent: #e5322d'] },
-      desktop: { title: 'PhotoToPDF Desktop', sub: 'Windows & macOS usage.', points: ['Save as index.html and open in Chrome, Edge, or Safari.'] },
-      mobile: { title: 'PhotoToPDF Mobile', sub: 'Android & iPhone usage.', points: ['Android Chrome: Menu → Add to Home screen.', 'iOS Safari: Share → Add to Home Screen.'] },
-      api: { title: 'API Integration', sub: 'Extending server-side tools.', points: ['Connect backend endpoints for Word/Excel/PPT, OCR, and password protection.'] },
-      business: { title: 'Business Solutions', sub: 'Team document workflows.', points: ['Standardize invoices, contracts, and client packets.'] },
-      education: { title: 'Education Solutions', sub: 'Student & faculty workflows.', points: ['Combine lecture notes, convert photos to PDF, and extract pages.'] },
-      workflow: { title: 'Workflow Builder', sub: 'Chain multiple PDF steps.', points: ['1. Merge PDFs → 2. Add page numbers → 3. Compress for sharing.'] },
-      login: { title: 'Login', sub: 'Optional account view.', points: ['All local PDF tools work immediately without signing in.'] },
-      signup: { title: 'Sign Up', sub: 'Free browser access.', points: ['No account is required for client-side PDF editing.'] }
+      about: { title: 'About PhotoToPDF', sub: 'A single-file HTML, CSS, and JavaScript PDF toolkit.', points: ['Runs client-side PDF tools in your browser.', 'Responsive layout for desktop and mobile.'] },
+      features: { title: 'Features', sub: 'Organized into 7 categories with Mega Menus.', points: ['Zero server upload for local PDF tasks.', 'English / हिन्दी footer labels.'] },
+      pricing: { title: 'Pricing', sub: 'Free client-side browser usage.', points: ['No mandatory subscription for local tools.'] },
+      faq: { title: 'FAQ', sub: 'Common questions.', points: ['Files stay in browser memory for local tools.'] },
+      privacy: { title: 'Privacy Policy', sub: 'Client-side privacy first.', points: ['No server file storage during local tasks.'] },
+      terms: { title: 'Terms & Conditions', sub: 'Usage terms.', points: ['Keep backups of original PDFs before editing.'] },
+      security: { title: 'Security', sub: 'Sandboxed browser execution.', points: ['Use HTTPS when hosting publicly.'] },
+      cookies: { title: 'Cookies', sub: 'Minimal local state only.', points: ['No ad-tracking cookies required.'] },
+      contact: { title: 'Contact Us', sub: 'Support & inquiries.', points: ['Email: support@phototopdf.local'] },
+      blog: { title: 'Blog', sub: 'Guides & tips.', points: ['How to compress scanned PDFs cleanly.'] },
+      press: { title: 'Press', sub: 'Brand notes.', points: ['Brand: PhotoToPDF'] },
+      desktop: { title: 'PhotoToPDF Desktop', sub: 'Windows & macOS.', points: ['Open index.html in Chrome, Edge, or Safari.'] },
+      mobile: { title: 'PhotoToPDF Mobile', sub: 'Android & iOS.', points: ['Add to Home Screen from your mobile browser.'] },
+      api: { title: 'API Integration', sub: 'Server-side conversions.', points: ['Connect backend endpoints for DOCX/OCR/encryption.'] },
+      business: { title: 'Business', sub: 'Team workflows.', points: ['Invoices, contracts, and client packets.'] },
+      education: { title: 'Education', sub: 'Student workflows.', points: ['Merge notes and convert photos to PDF.'] },
+      workflow: { title: 'Workflow Builder', sub: 'Chain PDF steps.', points: ['Merge → Page numbers → Compress.'] }
     };
 
     const TOOLS = [
@@ -368,6 +352,71 @@
     const statusEl = document.getElementById('status');
     const megaConvert = document.getElementById('mega-convert');
     const megaAll = document.getElementById('mega-all');
+
+    // Auth Modal logic
+    const authModal = document.getElementById('auth-modal');
+    const authForm = document.getElementById('auth-form');
+    const nameWrap = document.getElementById('auth-name-wrap');
+    const authSubmit = document.getElementById('auth-submit');
+    const authMsg = document.getElementById('auth-msg');
+    const tabLogin = document.getElementById('tab-login');
+    const tabSignup = document.getElementById('tab-signup');
+    const headerRight = document.getElementById('header-right');
+    let authMode = 'login';
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isSignup = mode === 'signup';
+      nameWrap.style.display = isSignup ? 'block' : 'none';
+      authSubmit.textContent = isSignup ? 'Create account' : 'Login';
+      tabLogin.style.background = !isSignup ? '#1f1f27' : '#f0f0f6';
+      tabLogin.style.color = !isSignup ? '#fff' : '#333';
+      tabSignup.style.background = isSignup ? '#e5322d' : '#f0f0f6';
+      tabSignup.style.color = isSignup ? '#fff' : '#333';
+      authMsg.textContent = '';
+    }
+    function openAuth(mode) { setAuthMode(mode); authModal.classList.add('open'); }
+    function closeAuth() { authModal.classList.remove('open'); }
+
+    function renderHeaderAuth() {
+      const session = JSON.parse(localStorage.getItem('ptp_session') || 'null');
+      if (session) {
+        headerRight.innerHTML = `<span style="font-size:0.85rem;font-weight:700;">Hi, ${session.name || session.email}</span><button type="button" class="btn-sec" id="logout-btn">Logout</button>`;
+        document.getElementById('logout-btn').addEventListener('click', () => { localStorage.removeItem('ptp_session'); renderHeaderAuth(); });
+      } else {
+        headerRight.innerHTML = `<button type="button" class="btn-login" id="hdr-login-btn">Login</button><button type="button" class="btn-signup" id="hdr-signup-btn">Sign up</button>`;
+        document.getElementById('hdr-login-btn').addEventListener('click', () => openAuth('login'));
+        document.getElementById('hdr-signup-btn').addEventListener('click', () => openAuth('signup'));
+      }
+    }
+
+    tabLogin.addEventListener('click', () => setAuthMode('login'));
+    tabSignup.addEventListener('click', () => setAuthMode('signup'));
+    document.getElementById('auth-close').addEventListener('click', closeAuth);
+    authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuth(); });
+
+    authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim().toLowerCase();
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+      const users = JSON.parse(localStorage.getItem('ptp_users') || '{}');
+
+      if (authMode === 'signup') {
+        if (users[email]) { authMsg.style.color = '#dc2626'; authMsg.textContent = 'Account already exists. Please login.'; return; }
+        users[email] = { name, email, password };
+        localStorage.setItem('ptp_users', JSON.stringify(users));
+        localStorage.setItem('ptp_session', JSON.stringify({ name, email }));
+        authMsg.style.color = '#16a34a'; authMsg.textContent = 'Account created!';
+      } else {
+        const u = users[email];
+        if (!u || u.password !== password) { authMsg.style.color = '#dc2626'; authMsg.textContent = 'Invalid email or password.'; return; }
+        localStorage.setItem('ptp_session', JSON.stringify({ name: u.name, email: u.email }));
+        authMsg.style.color = '#16a34a'; authMsg.textContent = 'Logged in!';
+      }
+      renderHeaderAuth();
+      setTimeout(closeAuth, 500);
+    });
 
     function closeMega() {
       megaConvert.classList.remove('open');
@@ -544,6 +593,7 @@
       document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = map[el.dataset.i18n]; });
     });
 
+    renderHeaderAuth();
     buildMegaMenus();
     renderGrid();
   </script>
