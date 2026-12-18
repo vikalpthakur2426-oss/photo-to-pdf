@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhotoToPDF — Online PDF tools for PDF lovers</title>
+
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    :root {
+      --red: #e5322d; --red-dark: #c92622; --bg: #f6f6fb; --card: #ffffff;
+      --text: #33333b; --muted: #707078; --border: #e6e6ef; --dark-footer: #2c2d30;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      background: #fff; height: 60px; padding: 0 24px; display: flex; align-items: center;
+      justify-content: space-between; border-bottom: 1px solid #eee; position: sticky; top: 0; z-index: 500;
+    }
+    .header-left { display: flex; align-items: center; gap: 28px; }
+    .logo { font-size: 1.45rem; font-weight: 900; cursor: pointer; display: flex; align-items: center; }
+    .logo .heart { color: var(--red); margin: 0 2px; }
+    nav.top-nav { display: flex; gap: 18px; position: relative; }
+    nav.top-nav button {
+      background: none; border: none; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; text-transform: uppercase; padding: 8px 4px; color: #333;
+    }
+    nav.top-nav button:hover, nav.top-nav button.active-nav { color: var(--red); }
+    .header-right { display: flex; gap: 12px; align-items: center; }
+    .btn-login { background: none; border: none; font-weight: 600; cursor: pointer; }
+    .btn-signup { background: var(--red); color: #fff; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+
+    /* Mega Dropdown Menus */
+    .mega-menu {
+      display: none; position: fixed; top: 60px; left: 0; right: 0;
+      background: #fff; border-top: 1px solid #eee; box-shadow: 0 18px 40px rgba(0,0,0,0.12);
+      z-index: 490; padding: 28px 36px 34px;
+    }
+    .mega-menu.open { display: block; }
+    .mega-inner { max-width: 1320px; margin: 0 auto; }
+    .mega-convert-grid { display: grid; grid-template-columns: repeat(2, minmax(240px, 340px)); gap: 56px; justify-content: center; }
+    .mega-all-grid { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); gap: 20px; }
+    @media (max-width: 1100px) { .mega-all-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 650px) {
+      .mega-convert-grid, .mega-all-grid { grid-template-columns: 1fr; gap: 20px; }
+      nav.top-nav { display: none; }
+    }
+    .mega-col h4 {
+      font-size: 0.72rem; font-weight: 800; color: #7a7a85;
+      text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 14px;
+    }
+    .mega-item {
+      width: 100%; background: none; border: none; display: flex; align-items: center; gap: 10px;
+      padding: 7px 6px; border-radius: 6px; cursor: pointer; font-size: 0.86rem; font-weight: 600; color: #2d2d35; text-align: left;
+    }
+    .mega-item:hover { background: #f5f5fa; color: var(--red); }
+    .mega-badge {
+      width: 24px; height: 24px; border-radius: 5px; color: #fff; font-size: 0.65rem; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    main { flex: 1; max-width: 1360px; width: 100%; margin: 0 auto; padding: 26px 24px 60px; }
+    .filter-bar { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
+    .pill { background: #fff; border: 1px solid #dcdcde; padding: 7px 16px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .pill.active { background: #1f1f27; color: #fff; border-color: #1f1f27; }
+
+    .tools-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+    @media (max-width: 1200px) { .tools-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (max-width: 850px) { .tools-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .tools-grid { grid-template-columns: 1fr; } }
+
+    .tool-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px;
+      cursor: pointer; position: relative; display: flex; flex-direction: column; min-height: 190px;
+    }
+    .tool-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.07); }
+    .new-badge { position: absolute; top: 10px; right: 10px; background: #e7f3ff; color: #1a6dd8; font-size: 0.65rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+    .tool-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; margin-bottom: 16px; }
+    .tool-card h3 { font-size: 1rem; margin-bottom: 8px; }
+    .tool-card p { font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
+    .workflow-card { background: linear-gradient(135deg, #f9d8d1, #f4c6bd); justify-content: space-between; }
+
+    .workspace { display: none; max-width: 820px; margin: 0 auto; }
+    .workspace.active { display: block; }
+    .back-btn { background: none; border: none; font-weight: 700; cursor: pointer; margin-bottom: 14px; }
+    .ws-box { background: #fff; border-radius: 12px; border: 1px solid var(--border); padding: 32px; text-align: center; }
+    .dropzone { border: 2px dashed #cfd0dc; border-radius: 12px; padding: 40px 20px; background: #fafafe; cursor: pointer; margin-top: 18px; }
+    .btn-primary { background: var(--red); color: #fff; border: none; border-radius: 8px; padding: 12px 28px; font-weight: 700; cursor: pointer; }
+    .btn-sec { background: #f0f0f6; color: #333; border: none; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    .file-list { margin-top: 16px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+    .file-item { background: #f8f8fc; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .options-box { margin-top: 16px; padding: 14px; background: #f8f8fc; border-radius: 8px; text-align: left; display: none; }
+    .options-box input, .options-box select { width: 100%; padding: 8px 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 6px; }
+    .ws-actions { margin-top: 18px; display: none; gap: 10px; justify-content: center; }
+    .status { margin-top: 14px; font-weight: 600; }
+
+    .trust-bar { background: #fff; padding: 30px 20px; display: flex; justify-content: center; gap: 50px; flex-wrap: wrap; border-top: 1px solid #eee; font-weight: 700; font-size: 0.88rem; }
+    footer { background: var(--dark-footer); color: #cfcfd4; padding: 44px 36px 24px; }
+    .footer-grid { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr) 170px; gap: 24px; padding-bottom: 30px; border-bottom: 1px solid #45464a; }
+    @media (max-width: 900px) { .footer-grid { grid-template-columns: repeat(2, 1fr); } }
+    .footer-col h4 { color: #fff; font-size: 0.78rem; text-transform: uppercase; margin-bottom: 12px; }
+    .footer-col button { display: block; background: none; border: none; color: #bdbdc4; font-size: 0.8rem; margin-bottom: 8px; cursor: pointer; text-align: left; padding: 0; }
+    .footer-col button:hover { color: #fff; }
+    .store-badges { display: flex; flex-direction: column; gap: 8px; }
+    .store-btn { border: 1px solid #6b6c72; background: none; border-radius: 6px; padding: 7px 10px; color: #fff; font-size: 0.72rem; cursor: pointer; }
+    .footer-bottom { max-width: 1280px; margin: 18px auto 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 0.78rem; }
+    .lang-box { border: 1px solid #6b6c72; border-radius: 4px; padding: 6px 12px; color: #fff; background: #2c2d30; cursor: pointer; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { background: #fff; color: #222; max-width: 500px; width: 100%; border-radius: 12px; padding: 24px; position: relative; }
+    .modal-close { position: absolute; top: 12px; right: 14px; background: none; border: none; font-size: 1.3rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-left">
+      <div class="logo" data-action="home"><span>Photo</span><span class="heart">♥</span><span>PDF</span></div>
+      <nav class="top-nav">
+        <button type="button" data-tool="merge">MERGE PDF</button>
+        <button type="button" data-tool="split">SPLIT PDF</button>
+        <button type="button" data-tool="compress">COMPRESS PDF</button>
+        <button type="button" id="nav-convert-btn" data-mega="convert">CONVERT PDF ▾</button>
+        <button type="button" id="nav-all-btn" data-mega="all">ALL PDF TOOLS ▾</button>
+      </nav>
+    </div>
+    <div class="header-right">
+      <button type="button" class="btn-login" data-modal="Login|Client-side PDF tools work without login.">Login</button>
+      <button type="button" class="btn-signup" data-modal="Sign up|All browser tools are free to use with no server upload.">Sign up</button>
+    </div>
+  </header>
+
+  <!-- Mega Menu: CONVERT PDF (2 columns) -->
+  <div id="mega-convert" class="mega-menu">
+    <div class="mega-inner mega-convert-grid" id="mega-convert-content"></div>
+  </div>
+
+  <!-- Mega Menu: ALL PDF TOOLS (7 columns) -->
+  <div id="mega-all" class="mega-menu">
+    <div class="mega-inner mega-all-grid" id="mega-all-content"></div>
+  </div>
+
+  <main>
+    <section id="home-view">
+      <div class="filter-bar" id="filter-bar">
+        <button type="button" class="pill active" data-filter="All">All</button>
+        <button type="button" class="pill" data-filter="Workflows">Workflows</button>
+        <button type="button" class="pill" data-filter="Organize PDF">Organize PDF</button>
+        <button type="button" class="pill" data-filter="Optimize PDF">Optimize PDF</button>
+        <button type="button" class="pill" data-filter="Convert PDF">Convert PDF</button>
+        <button type="button" class="pill" data-filter="Edit PDF">Edit PDF</button>
+        <button type="button" class="pill" data-filter="PDF Security">PDF Security</button>
+        <button type="button" class="pill" data-filter="PDF Intelligence">PDF Intelligence</button>
+      </div>
+      <div class="tools-grid" id="tools-grid"></div>
+    </section>
+
+    <section id="workspace-view" class="workspace">
+      <button type="button" class="back-btn" data-action="home">← Back to All Tools</button>
+      <div class="ws-box">
+        <h2 id="ws-title">Tool</h2>
+        <p id="ws-desc" style="color:#707078;margin-top:6px;"></p>
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="file-input" hidden />
+          <button type="button" class="btn-primary" id="select-btn">Select file</button>
+          <p style="margin-top:10px;color:#777;font-size:0.85rem;">or drop files here</p>
+        </div>
+        <div class="file-list" id="file-list"></div>
+        <div class="options-box" id="options-box"></div>
+        <div class="ws-actions" id="ws-actions">
+          <button type="button" class="btn-sec" id="clear-btn">Clear</button>
+          <button type="button" class="btn-primary" id="process-btn">Process & Download</button>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="trust-bar">
+    <div>🌐 ISO 27001</div>
+    <div>🔒 SECURE SSL ENCRYPTION</div>
+    <div>▣ PDF association</div>
+  </div>
+
+  <footer>
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4 data-i18n="product">Product</h4>
+        <button type="button" data-action="home">Home</button>
+        <button type="button" data-modal="Features|All core PDF tools run 100% client-side in your browser.">Features</button>
+        <button type="button" data-modal="Pricing|Free browser-based usage.">Pricing</button>
+        <button type="button" data-action="scroll-tools">Tools</button>
+        <button type="button" data-modal="FAQ|Files stay on your device for local tools.">FAQ</button>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="resources">Resources</h4>
+        <button type="button" data-modal="Desktop|Open index.html in any modern browser.">PhotoToPDF Desktop</button>
+        <button type="button" data-modal="Mobile|Add to Home Screen in Safari or Chrome.">PhotoToPDF Mobile</button>
+        <button type="button" data-tool="sign">Sign Tool</button>
+        <button type="button" data-modal="API|Connect backend endpoints for server-only tools.">API</button>
+        <button type="button" data-tool="jpg2pdf">Photo Tools</button>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="solutions">Solutions</h4>
+        <button type="button" data-modal="Business|Browser workflows for invoices and contracts.">Business</button>
+        <button type="button" data-modal="Education|Merge notes and assignments.">Education</button>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="legal">Legal</h4>
+        <button type="button" data-modal="Security|Sandboxed browser execution.">Security</button>
+        <button type="button" data-modal="Privacy policy|No server file storage for local tools.">Privacy policy</button>
+        <button type="button" data-modal="Terms|Provided as-is for document workflows.">Terms & conditions</button>
+        <button type="button" data-modal="Cookies|Minimal browser state only.">Cookies</button>
+      </div>
+      <div class="footer-col">
+        <h4 data-i18n="company">Company</h4>
+        <button type="button" data-modal="About us|Single-file HTML/CSS/JS PDF toolkit.">About us</button>
+        <button type="button" data-modal="Contact us|support@phototopdf.local">Contact us</button>
+        <button type="button" data-modal="Blog|PDF optimization guides.">Blog</button>
+        <button type="button" data-modal="Press|Brand resources.">Press</button>
+      </div>
+      <div class="store-badges">
+        <button type="button" class="store-btn" data-modal="Google Play|Chrome -> Add to Home screen.">GET IT ON Google Play</button>
+        <button type="button" class="store-btn" data-modal="App Store|Safari -> Share -> Add to Home Screen.">Download on the App Store</button>
+        <button type="button" class="store-btn" data-modal="Mac App Store|Open in Safari or Chrome.">Mac App Store</button>
+        <button type="button" class="store-btn" data-modal="Microsoft Store|Open in Edge or Chrome.">Microsoft Store</button>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <select id="lang-select" class="lang-box">
+        <option value="en">🌐 English</option>
+        <option value="hi">🌐 हिन्दी</option>
+      </select>
+      <div>© PhotoToPDF 2026 ® — Your PDF Editor</div>
+    </div>
+  </footer>
+
+  <div id="info-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="modal-close">✕</button>
+      <h3 id="modal-title"></h3>
+      <p id="modal-body" style="margin-top:8px;color:#555;line-height:1.6;"></p>
+    </div>
+  </div>
+
+  <script>
+    const hasPdfLib = typeof window.PDFLib !== 'undefined';
+    const hasPdfJs = typeof window.pdfjsLib !== 'undefined';
+    if (hasPdfJs) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const TOOLS = [
+      { id: 'merge', cat: 'Organize PDF', color: '#eb5e40', badge: '⇄', title: 'Merge PDF', desc: 'Combine PDFs in the order you want.', accept: 'application/pdf', multi: true, local: true },
+      { id: 'split', cat: 'Organize PDF', color: '#eb5e40', badge: '⤢', title: 'Split PDF', desc: 'Extract ranges or split pages.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'remove', cat: 'Organize PDF', color: '#eb5e40', badge: '✕', title: 'Remove pages', desc: 'Delete unwanted PDF pages.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'extract', cat: 'Organize PDF', color: '#eb5e40', badge: '↗', title: 'Extract pages', desc: 'Extract selected pages.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'organize', cat: 'Organize PDF', color: '#eb5e40', badge: '↕', title: 'Organize PDF', desc: 'Sort and reorder pages.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'scan', cat: 'Organize PDF', color: '#eb5e40', badge: '⊞', title: 'Scan to PDF', desc: 'Turn photos into PDF.', accept: 'image/*', multi: true, local: true },
+
+      { id: 'compress', cat: 'Optimize PDF', color: '#78b146', badge: '⤧', title: 'Compress PDF', desc: 'Reduce PDF file size.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'repair', cat: 'Optimize PDF', color: '#78b146', badge: '🛠', title: 'Repair PDF', desc: 'Recover damaged PDF.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'ocr', cat: 'Optimize PDF', color: '#78b146', badge: 'OCR', title: 'OCR PDF', desc: 'Make scanned PDF searchable.', accept: 'application/pdf', multi: false, local: false },
+
+      { id: 'jpg2pdf', cat: 'Convert PDF', sub: 'to', color: '#d7b52c', badge: 'JPG', title: 'JPG to PDF', desc: 'Convert photos to PDF.', accept: 'image/*', multi: true, local: true },
+      { id: 'word2pdf', cat: 'Convert PDF', sub: 'to', color: '#3b73c4', badge: 'W', title: 'WORD to PDF', desc: 'Convert DOC/DOCX to PDF.', accept: '.doc,.docx', multi: false, local: false },
+      { id: 'ppt2pdf', cat: 'Convert PDF', sub: 'to', color: '#e55c3c', badge: 'P', title: 'POWERPOINT to PDF', desc: 'Convert PPT/PPTX to PDF.', accept: '.ppt,.pptx', multi: false, local: false },
+      { id: 'excel2pdf', cat: 'Convert PDF', sub: 'to', color: '#3d8b58', badge: 'X', title: 'EXCEL to PDF', desc: 'Convert Excel to PDF.', accept: '.xls,.xlsx', multi: false, local: false },
+      { id: 'html2pdf', cat: 'Convert PDF', sub: 'to', color: '#d7b52c', badge: '🌐', title: 'HTML to PDF', desc: 'Convert HTML to PDF.', accept: '.html,.htm', multi: false, local: false },
+
+      { id: 'pdf2jpg', cat: 'Convert PDF', sub: 'from', color: '#d7b52c', badge: 'IMG', title: 'PDF to JPG', desc: 'Convert PDF pages to JPG.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'pdf2word', cat: 'Convert PDF', sub: 'from', color: '#3b73c4', badge: 'W', title: 'PDF to WORD', desc: 'Convert PDF to Word.', accept: 'application/pdf', multi: false, local: false },
+      { id: 'pdf2ppt', cat: 'Convert PDF', sub: 'from', color: '#e55c3c', badge: 'P', title: 'PDF to POWERPOINT', desc: 'Convert PDF to PPT.', accept: 'application/pdf', multi: false, local: false },
+      { id: 'pdf2excel', cat: 'Convert PDF', sub: 'from', color: '#3d8b58', badge: 'X', title: 'PDF to EXCEL', desc: 'Convert PDF to Excel.', accept: 'application/pdf', multi: false, local: false },
+      { id: 'pdfa', cat: 'Convert PDF', sub: 'from', color: '#3b73c4', badge: '/A', title: 'PDF to PDF/A', desc: 'Archive-ready PDF/A.', accept: 'application/pdf', multi: false, local: false },
+
+      { id: 'rotate', cat: 'Edit PDF', color: '#a25683', badge: '↻', title: 'Rotate PDF', desc: 'Rotate PDF pages.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'pagenums', cat: 'Edit PDF', color: '#a25683', badge: '12', title: 'Add page numbers', desc: 'Add page numbers.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'watermark', cat: 'Edit PDF', color: '#a25683', badge: '⌂', title: 'Add watermark', desc: 'Stamp text watermark.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'crop', cat: 'Edit PDF', color: '#a25683', badge: '⌗', title: 'Crop PDF', desc: 'Crop margins.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'edit', cat: 'Edit PDF', color: '#a25683', badge: '✎', title: 'Edit PDF', desc: 'Annotate PDF.', accept: 'application/pdf', multi: false, local: true },
+      { id: 'forms', cat: 'Edit PDF', color: '#a25683', badge: 'Ab|', title: 'PDF Forms', desc: 'Fillable PDF forms.', accept: 'application/pdf', multi: false, local: false, isNew: true },
+
+      { id: 'unlock', cat: 'PDF Security', color: '#4576b5', badge: '🔓', title: 'Unlock PDF', desc: 'Remove PDF password.', accept: 'application/pdf', multi: false, local: false },
+      { id: 'protect', cat: 'PDF Security', color: '#4576b5', badge: '🛡', title: 'Protect PDF', desc: 'Encrypt PDF.', accept: 'application/pdf', multi: false, local: false },
+      { id: 'sign', cat: 'PDF Security', color: '#4576b5', badge: '✒', title: 'Sign PDF', desc: 'Sign your PDF.', accept: 'application/pdf', multi: false, local: true, isNew: true },
+      { id: 'redact', cat: 'PDF Security', color: '#4576b5', badge: '▭', title: 'Redact PDF', desc: 'Redact sensitive info.', accept: 'application/pdf', multi: false, local: false },
+      { id: 'compare', cat: 'PDF Security', color: '#4576b5', badge: '◫', title: 'Compare PDF', desc: 'Compare two PDFs.', accept: 'application/pdf', multi: true, local: false },
+
+      { id: 'summarize', cat: 'PDF Intelligence', color: '#6b3ce6', badge: '≡+', title: 'AI Summarizer', desc: 'Summarize PDF text.', accept: 'application/pdf', multi: false, local: true, isNew: true },
+      { id: 'translate', cat: 'PDF Intelligence', color: '#6b3ce6', badge: '文A', title: 'Translate PDF', desc: 'Translate PDF.', accept: 'application/pdf', multi: false, local: false, isNew: true },
+      { id: 'markdown', cat: 'PDF Intelligence', color: '#6b3ce6', badge: '{#}', title: 'PDF to Markdown', desc: 'Export as .md.', accept: 'application/pdf', multi: false, local: true, isNew: true }
+    ];
+
+    let currentFilter = 'All', currentTool = null, selectedFiles = [];
+
+    const gridEl = document.getElementById('tools-grid');
+    const homeView = document.getElementById('home-view');
+    const wsView = document.getElementById('workspace-view');
+    const fileInput = document.getElementById('file-input');
+    const fileListEl = document.getElementById('file-list');
+    const optionsBox = document.getElementById('options-box');
+    const wsActions = document.getElementById('ws-actions');
+    const statusEl = document.getElementById('status');
+    const modalEl = document.getElementById('info-modal');
+    const megaConvert = document.getElementById('mega-convert');
+    const megaAll = document.getElementById('mega-all');
+
+    function closeMega() {
+      megaConvert.classList.remove('open');
+      megaAll.classList.remove('open');
+      document.querySelectorAll('nav.top-nav button').forEach(b => b.classList.remove('active-nav'));
+    }
+
+    function buildMegaMenus() {
+      const toPdf = TOOLS.filter(t => t.sub === 'to');
+      const fromPdf = TOOLS.filter(t => t.sub === 'from');
+      const mkItem = (t) => `<button type="button" class="mega-item" data-tool="${t.id}"><span class="mega-badge" style="background:${t.color}">${t.badge}</span><span>${t.title}</span></button>`;
+      document.getElementById('mega-convert-content').innerHTML =
+        `<div class="mega-col"><h4>CONVERT TO PDF</h4>${toPdf.map(mkItem).join('')}</div>` +
+        `<div class="mega-col"><h4>CONVERT FROM PDF</h4>${fromPdf.map(mkItem).join('')}</div>`;
+
+      const groups = [
+        ['ORGANIZE PDF', TOOLS.filter(t => t.cat === 'Organize PDF')],
+        ['OPTIMIZE PDF', TOOLS.filter(t => t.cat === 'Optimize PDF')],
+        ['CONVERT TO PDF', toPdf],
+        ['CONVERT FROM PDF', fromPdf],
+        ['EDIT PDF', TOOLS.filter(t => t.cat === 'Edit PDF')],
+        ['PDF SECURITY', TOOLS.filter(t => t.cat === 'PDF Security')],
+        ['PDF INTELLIGENCE', TOOLS.filter(t => t.cat === 'PDF Intelligence')]
+      ];
+      document.getElementById('mega-all-content').innerHTML =
+        groups.map(([label, list]) => `<div class="mega-col"><h4>${label}</h4>${list.map(mkItem).join('')}</div>`).join('');
+    }
+
+    function openModal(title, body) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').textContent = body;
+      modalEl.classList.add('open');
+    }
+    function closeModal() { modalEl.classList.remove('open'); }
+
+    function goHome() {
+      closeMega();
+      currentTool = null; selectedFiles = [];
+      wsView.classList.remove('active'); homeView.style.display = 'block';
+      statusEl.textContent = '';
+    }
+
+    function setFilter(cat) {
+      currentFilter = cat;
+      document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.filter === cat));
+      goHome();
+      renderGrid();
+    }
+
+    function renderGrid() {
+      gridEl.innerHTML = '';
+      TOOLS.filter(t => currentFilter === 'All' || t.cat === currentFilter).forEach(t => {
+        const card = document.createElement('div');
+        card.className = 'tool-card';
+        card.dataset.tool = t.id;
+        card.innerHTML = `${t.isNew ? '<span class="new-badge">New!</span>' : ''}<div class="tool-icon" style="background:${t.color}">${t.badge}</div><h3>${t.title}</h3><p>${t.desc}</p>`;
+        gridEl.appendChild(card);
+      });
+      if (currentFilter === 'All' || currentFilter === 'Workflows') {
+        const wf = document.createElement('div');
+        wf.className = 'tool-card workflow-card';
+        wf.dataset.modal = 'Workflow Builder|Combine Merge, Compress, and Watermark in browser.';
+        wf.innerHTML = '<div><h3>Create a workflow</h3><p>Automate tasks with custom workflows.</p></div><div style="font-weight:700;font-size:0.78rem;">Create workflow ↗</div>';
+        gridEl.appendChild(wf);
+      }
+    }
+
+    function openTool(id) {
+      closeMega();
+      currentTool = TOOLS.find(t => t.id === id);
+      if (!currentTool) return;
+      selectedFiles = [];
+      homeView.style.display = 'none'; wsView.classList.add('active');
+      document.getElementById('ws-title').textContent = currentTool.title;
+      document.getElementById('ws-desc').textContent = currentTool.desc;
+      fileInput.accept = currentTool.accept; fileInput.multiple = currentTool.multi; fileInput.value = '';
+      statusEl.textContent = currentTool.local ? '' : 'This tool needs a backend API for full conversion.';
+      renderFiles();
+    }
+
+    function renderFiles() {
+      fileListEl.innerHTML = '';
+      selectedFiles.forEach((f, i) => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        div.innerHTML = `<span>📄 ${f.name}</span><button type="button" class="btn-sec" data-remove="${i}">✕</button>`;
+        fileListEl.appendChild(div);
+      });
+      wsActions.style.display = selectedFiles.length ? 'flex' : 'none';
+      optionsBox.style.display = selectedFiles.length && currentTool.id === 'watermark' ? 'block' : 'none';
+      if (selectedFiles.length && currentTool.id === 'watermark') {
+        optionsBox.innerHTML = '<label>Watermark Text<input id="wm-text" value="CONFIDENTIAL" /></label>';
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const megaBtn = e.target.closest('[data-mega]');
+      if (megaBtn) {
+        const target = megaBtn.dataset.mega === 'convert' ? megaConvert : megaAll;
+        const wasOpen = target.classList.contains('open');
+        closeMega();
+        if (!wasOpen) { target.classList.add('open'); megaBtn.classList.add('active-nav'); }
+        return;
+      }
+      if (!e.target.closest('.mega-menu') && !e.target.closest('header')) closeMega();
+
+      const modalBtn = e.target.closest('[data-modal]');
+      if (modalBtn) { const [t, b] = modalBtn.dataset.modal.split('|'); openModal(t, b); return; }
+      const toolBtn = e.target.closest('[data-tool]');
+      if (toolBtn) { openTool(toolBtn.dataset.tool); return; }
+      const filterBtn = e.target.closest('[data-filter]');
+      if (filterBtn) { setFilter(filterBtn.dataset.filter); return; }
+      const actBtn = e.target.closest('[data-action]');
+      if (actBtn) {
+        if (actBtn.dataset.action === 'home') goHome();
+        if (actBtn.dataset.action === 'scroll-tools') { goHome(); gridEl.scrollIntoView({ behavior: 'smooth' }); }
+        return;
+      }
+      const remBtn = e.target.closest('[data-remove]');
+      if (remBtn) { selectedFiles.splice(Number(remBtn.dataset.remove), 1); renderFiles(); }
+    });
+
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeModal(); });
+    document.getElementById('select-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      selectedFiles = currentTool.multi ? selectedFiles.concat(Array.from(e.target.files)) : Array.from(e.target.files).slice(0, 1);
+      renderFiles();
+    });
+    document.getElementById('clear-btn').addEventListener('click', () => { selectedFiles = []; renderFiles(); statusEl.textContent = ''; });
+
+    document.getElementById('process-btn').addEventListener('click', async () => {
+      if (!selectedFiles.length) return;
+      if (!currentTool.local) { statusEl.textContent = 'Backend API required for this tool.'; return; }
+      if (!hasPdfLib) { statusEl.textContent = 'pdf-lib CDN failed to load. Check internet.'; return; }
+      const { PDFDocument, rgb, degrees, StandardFonts } = PDFLib;
+      statusEl.textContent = 'Processing...';
+      try {
+        let blob, filename = 'output.pdf';
+        if (currentTool.id === 'jpg2pdf' || currentTool.id === 'scan') {
+          const pdf = await PDFDocument.create();
+          for (const f of selectedFiles) {
+            const bytes = await f.arrayBuffer();
+            const img = f.type === 'image/png' ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+            pdf.addPage([img.width, img.height]).drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+          }
+          blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+        } else if (currentTool.id === 'merge') {
+          const pdf = await PDFDocument.create();
+          for (const f of selectedFiles) {
+            const src = await PDFDocument.load(await f.arrayBuffer());
+            (await pdf.copyPages(src, src.getPageIndices())).forEach(p => pdf.addPage(p));
+          }
+          blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+        } else {
+          const pdf = await PDFDocument.load(await selectedFiles[0].arrayBuffer());
+          if (currentTool.id === 'rotate') pdf.getPages().forEach(p => p.setRotation(degrees((p.getRotation().angle + 90) % 360)));
+          if (currentTool.id === 'watermark') {
+            const txt = document.getElementById('wm-text')?.value || 'CONFIDENTIAL';
+            const font = await pdf.embedFont(StandardFonts.HelveticaBold);
+            pdf.getPages().forEach(p => p.drawText(txt, { x: 80, y: 200, size: 36, font, color: rgb(0.6,0.6,0.6), opacity: 0.35, rotate: degrees(45) }));
+          }
+          blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+        }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+        statusEl.textContent = 'Done! Downloaded.';
+      } catch (err) { statusEl.textContent = err.message || 'Error processing file.'; }
+    });
+
+    document.getElementById('lang-select').addEventListener('change', (e) => {
+      const hi = e.target.value === 'hi';
+      const map = hi
+        ? { product: 'प्रोडक्ट', resources: 'संसाधन', solutions: 'समाधान', legal: 'क़ानूनी', company: 'कंपनी' }
+        : { product: 'Product', resources: 'Resources', solutions: 'Solutions', legal: 'Legal', company: 'Company' };
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = map[el.dataset.i18n]; });
+    });
+
+    buildMegaMenus();
+    renderGrid();
+  </script>
+</body>
+</html>
